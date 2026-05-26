@@ -1,0 +1,28 @@
+[
+    {
+        "id": "user1",
+        "name": "Irdho Fibra",
+        "email": "admin@lapor.com",
+        "password": "password123",
+        "role": "ADMIN",
+        "avatar": "https://api.dicebear.com/7.x/avataaars/svg?seed=Irdho"
+    },
+    {
+        "id": "user2",
+        "name": "Arda Fibra",
+        "email": "arda@lapor.com",
+        "password": "password123",
+        "role": "PENGURUS",
+        "rt_rw": "RT 05 / RW 03",
+        "avatar": "https://api.dicebear.com/7.x/avataaars/svg?seed=Arda"
+    },
+    {
+        "id": "user3",
+        "name": "Budi Santoso",
+        "email": "warga@lapor.com",
+        "password": "password123",
+        "role": "WARGA",
+        "rt_rw": "RT 05 / RW 03",
+        "avatar": "https://api.dicebear.com/7.x/avataaars/svg?seed=Budi"
+    }
+]

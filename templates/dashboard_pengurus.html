@@ -1,0 +1,448 @@
+{% extends 'base_admin.html' %}
+
+{% block header_titles %}
+<h1 class="title">Pusat Kendali</h1>
+<p class="subtitle" style="margin-bottom: 0;">Pantau dan validasi aspirasi warga secara real-time.</p>
+{% endblock %}
+
+{% block content %}
+<link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
+<script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+
+<!-- Monitoring Center -->
+<div class="stat-grid">
+    <div class="stat-box">
+        <div style="font-size: 10px; font-weight: bold; color: #dc2626;">PERLU TINDAKAN</div>
+        <div style="font-size: 32px; font-weight: bold;">{{ stats.masuk }}</div>
+    </div>
+    <div class="stat-box">
+        <div style="font-size: 10px; font-weight: bold; color: #3b82f6;">DIPROSES</div>
+        <div style="font-size: 32px; font-weight: bold;">{{ stats.proses }}</div>
+    </div>
+    <div class="stat-box">
+        <div style="font-size: 10px; font-weight: bold; color: #10b981;">TUNTAS</div>
+        <div style="font-size: 32px; font-weight: bold;">{{ stats.tuntas }}</div>
+    </div>
+</div>
+
+<!-- Antrean Aduan Section -->
+<div class="flex-between" style="margin-bottom: 20px;">
+    <input type="text" id="searchInput" placeholder="Cari laporan..." class="input-field" style="width: 50%; margin-bottom: 0;">
+    
+    <div class="flex-row">
+        <!-- Sort By Dropdown -->
+        <select id="sortDropdown" onchange="applySort()" class="input-field" style="margin-bottom: 0; padding: 10px;">
+            <option value="desc">Waktu: Terbaru</option>
+            <option value="asc">Waktu: Terlama</option>
+            <option value="status">Urut Status</option>
+        </select>
+        
+        <!-- Category Filter -->
+        <select id="categoryDropdown" onchange="filterReports()" class="input-field" style="margin-bottom: 0; padding: 10px;">
+            <option value="semua kategori">Semua Kategori</option>
+            <option value="keamanan">Keamanan</option>
+            <option value="infrastruktur">Infrastruktur</option>
+            <option value="lingkungan">Lingkungan</option>
+            <option value="umum">Umum</option>
+        </select>
+    </div>
+</div>
+
+<!-- Form Buat Pengumuman Digital -->
+<div class="universal-card" style="padding: 20px; margin-bottom: 20px;">
+    <h3 style="font-size: 16px; margin-top: 0;">Buat Pengumuman Digital</h3>
+    <input type="text" id="ann-title" placeholder="Judul Pengumuman" class="input-field" style="margin-bottom: 10px;">
+    <textarea id="ann-content" placeholder="Isi Pengumuman..." class="input-field" style="min-height: 60px; margin-bottom: 10px;"></textarea>
+    <button onclick="submitAnnouncement()" class="submit-btn" style="width: auto; padding: 10px 20px;">Kirim Pengumuman</button>
+</div>
+
+<div class="report-list" id="report-container">
+    {% for report in reports %}
+    {% set age = current_time - (report.created_at or current_time) %}
+    {% set is_overdue = (report.status == 'MENUNGGU') and ((report.category == 'KEAMANAN' and age > 86400) or (report.category in ['INFRASTRUKTUR', 'LINGKUNGAN'] and age > 604800)) %}
+    <div class="report-item report-card" data-category="{{ report.category }}" data-time="{{ report.created_at }}" data-status="{{ report.status }}">
+        <div class="flex-row">
+            <div style="width: 60px; height: 60px; background: #eee; border: 1px solid #d1d5db; display: flex; align-items: center; justify-content: center; overflow: hidden;">
+                {% if report.image and report.image != 'None' %}
+                    <img src="/static/uploads/{{ report.image }}" style="width: 100%; height: 100%; object-fit: cover;">
+                {% else %}
+                    <span style="font-size: 10px; color: #999;">NO IMG</span>
+                {% endif %}
+            </div>
+            
+            <div style="margin-left: 10px;">
+                <div class="flex-row" style="margin-bottom: 5px;">
+                    <span class="badge">{{ report.category }}</span>
+                    <span style="font-size: 10px; color: #666;">{{ report.timestamp }}</span>
+                    {% if is_overdue %}
+                    <span class="badge badge-warning" style="animation: pulse 2s infinite;">⚠️ OVERDUE</span>
+                    {% endif %}
+                </div>
+                <h3 style="margin: 0; font-size: 16px;">{{ report.title }}</h3>
+                <p style="margin: 0; font-size: 12px; color: #666; max-width: 300px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;">{{ report.alamat or report.description }}</p>
+            </div>
+        </div>
+        
+        <div style="text-align: right;">
+            <div style="margin-bottom: 10px;">
+                {% if report.status == 'SELESAI' %}
+                <span class="badge badge-success">SELESAI</span>
+                {% elif report.status == 'DIPROSES' %}
+                <span class="badge badge-info">DIPROSES</span>
+                {% else %}
+                <span class="badge badge-warning">MENUNGGU</span>
+                {% endif %}
+            </div>
+            
+            <div class="flex-row" style="justify-content: flex-end;">
+                <button 
+                    data-id="{{ report.id }}"
+                    data-category="{{ report.category }}"
+                    data-title="{{ report.title }}"
+                    data-description="{{ report.description }}"
+                    data-status="{{ report.status }}"
+                    data-image="{{ report.image }}"
+                    data-tanggal="{{ report.tanggal }}"
+                    data-alamat="{{ report.alamat }}"
+                    data-lat="{{ report.latitude }}"
+                    data-lng="{{ report.longitude }}"
+                    onclick="openModalFromBtn(this)" class="btn-secondary">
+                    {% if report.status == 'MENUNGGU' %} Validasi {% else %} Detail {% endif %}
+                </button>
+            </div>
+        </div>
+    </div>
+    {% endfor %}
+</div>
+
+<!-- Modal Detail -->
+<div id="detailModal" class="modal-overlay hidden">
+    <div class="modal-content">
+        <div class="flex-between" style="margin-bottom: 20px;">
+            <div>
+                <span id="modalCategory" class="badge" style="margin-bottom: 5px; display: inline-block;">KATEGORI</span>
+                <h2 id="modalTitle" class="title" style="margin: 0;">Judul Aduan</h2>
+                <p id="modalTanggal" style="font-size: 12px; color: #666; margin: 5px 0 0 0;"></p>
+            </div>
+            <button onclick="closeModal()" class="btn-danger">X</button>
+        </div>
+        
+        <div id="modalImageContainer" class="hidden" style="width: 100%; height: 200px; background: #eee; margin-bottom: 20px; border: 1px solid #d1d5db;">
+            <img id="modalImage" src="" style="width: 100%; height: 100%; object-fit: cover;">
+        </div>
+
+        <div style="margin-bottom: 20px;">
+            <label style="font-size: 10px; font-weight: bold;">PENJELASAN DETAIL</label>
+            <div id="modalDescription" style="background: #f9f9f9; padding: 15px; border: 1px solid #d1d5db; font-size: 14px; min-height: 80px;">Isi penjelasan aduan...</div>
+        </div>
+        
+        <div style="margin-bottom: 20px;">
+            <label style="font-size: 10px; font-weight: bold;">LOKASI & ALAMAT</label>
+            <div id="modalAlamat" style="background: #f9f9f9; padding: 15px; border: 1px solid #d1d5db; font-size: 14px; margin-bottom: 10px;">Jalan...</div>
+            <div id="modalMap" style="width: 100%; height: 150px; border: 1px solid #d1d5db; background: #eee;"></div>
+        </div>
+        
+        <div style="margin-top: 20px; padding-top: 20px; border-top: 1px solid #d1d5db;">
+            <span style="font-size: 12px; font-weight: bold; margin-right: 10px;">STATUS:</span>
+            <span id="modalStatus" class="badge">MENUNGGU</span>
+        </div>
+        
+        <!-- Action Buttons untuk Pengurus -->
+        <div id="actionContainer" style="margin-top: 20px;" class="hidden">
+            <div class="flex-row">
+                <button onclick="acceptReport()" class="submit-btn" style="background-color: #3b82f6;">Terima Laporan (Diproses)</button>
+                <button onclick="toggleRejectForm()" class="btn-danger" style="padding: 12px; font-weight: bold; text-transform: uppercase;">Tolak Laporan</button>
+            </div>
+            
+            <div id="rejectContainer" class="hidden" style="margin-top: 15px; padding: 15px; background: #fef2f2; border: 1px solid #fca5a5;">
+                <label style="font-size: 10px; font-weight: bold; color: #dc2626;">ALASAN PENOLAKAN (WAJIB)</label>
+                <input type="text" id="rejectReason" class="input-field" placeholder="Masukkan alasan kenapa laporan ditolak..." style="margin-top: 5px;">
+                <button onclick="rejectReport()" class="submit-btn" style="background-color: #dc2626;">Kirim Penolakan</button>
+            </div>
+        </div>
+        
+        <div id="actionSelesaiContainer" style="margin-top: 20px;" class="hidden">
+            <button onclick="completeReport()" class="submit-btn" style="background-color: #10b981;">Tandai Selesai</button>
+        </div>
+
+        <label style="font-size: 10px; font-weight: bold; margin-top: 20px; display: block;">DISKUSI / CHAT TIKET</label>
+        <div class="chat-container" id="chat-container">
+            <!-- Chats injected here -->
+        </div>
+        <div class="flex-row">
+            <input type="text" id="chat-input" placeholder="Ketik pesan..." class="input-field" style="margin-bottom:0;">
+            <button onclick="sendComment()" class="submit-btn" style="width: 80px;" id="btn-send-chat">Kirim</button>
+        </div>
+        
+        <button onclick="closeModal()" class="btn-secondary" style="margin-top: 20px; width: 100%;">TUTUP</button>
+    </div>
+</div>
+
+<script>
+let adminMap, adminMarker;
+let currentReportId = null;
+
+function openModalFromBtn(btn) {
+    currentReportId = btn.getAttribute('data-id');
+    const category = btn.getAttribute('data-category');
+    const title = btn.getAttribute('data-title');
+    const description = btn.getAttribute('data-description');
+    const status = btn.getAttribute('data-status');
+    const image = btn.getAttribute('data-image');
+    const tanggal = btn.getAttribute('data-tanggal');
+    const alamat = btn.getAttribute('data-alamat');
+    const lat = btn.getAttribute('data-lat');
+    const lng = btn.getAttribute('data-lng');
+
+    document.getElementById('modalCategory').innerText = category;
+    document.getElementById('modalTitle').innerText = title;
+    document.getElementById('modalTanggal').innerText = "Tanggal Kejadian: " + (tanggal || '-');
+    document.getElementById('modalDescription').innerText = description;
+    document.getElementById('modalAlamat').innerText = alamat || 'Tidak ada alamat';
+    
+    const statusEl = document.getElementById('modalStatus');
+    statusEl.innerText = status;
+    statusEl.className = 'badge ' + (status === 'SELESAI' ? 'badge-success' : (status === 'DIPROSES' ? 'badge-info' : (status === 'DITOLAK' ? 'badge-danger' : 'badge-warning')));
+    if(status === 'DITOLAK') { statusEl.style.cssText = "background:#fef2f2; color:#dc2626; border-color:#fca5a5;"; } else { statusEl.style.cssText = ""; }
+    
+    const imgContainer = document.getElementById('modalImageContainer');
+    const img = document.getElementById('modalImage');
+    if (image && image !== 'None' && image !== '') {
+        img.src = '/static/uploads/' + image;
+        imgContainer.classList.remove('hidden');
+    } else {
+        imgContainer.classList.add('hidden');
+    }
+    
+    // Setup Action Buttons
+    document.getElementById('actionContainer').classList.add('hidden');
+    document.getElementById('rejectContainer').classList.add('hidden');
+    document.getElementById('actionSelesaiContainer').classList.add('hidden');
+    document.getElementById('rejectReason').value = '';
+    
+    if (status === 'MENUNGGU') {
+        document.getElementById('actionContainer').classList.remove('hidden');
+    } else if (status === 'DIPROSES') {
+        document.getElementById('actionSelesaiContainer').classList.remove('hidden');
+    }
+    
+    // Setup Chat
+    const chatInput = document.getElementById('chat-input');
+    const chatBtn = document.getElementById('btn-send-chat');
+    if (status === 'SELESAI' || status === 'DITOLAK') {
+        chatInput.disabled = true;
+        chatBtn.disabled = true;
+        chatInput.placeholder = "Diskusi ditutup karena tiket " + status.toLowerCase();
+    } else {
+        chatInput.disabled = false;
+        chatBtn.disabled = false;
+        chatInput.placeholder = "Ketik pesan...";
+    }
+    loadComments();
+    
+    document.getElementById('detailModal').classList.remove('hidden');
+
+    setTimeout(() => {
+        if (lat && lng && lat !== 'None' && lng !== 'None' && lat !== '') {
+            document.getElementById('modalMap').style.display = 'block';
+            if (!adminMap) {
+                adminMap = L.map('modalMap').setView([lat, lng], 15);
+                L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png').addTo(adminMap);
+                adminMarker = L.marker([lat, lng]).addTo(adminMap);
+            } else {
+                adminMap.setView([lat, lng], 15);
+                adminMarker.setLatLng([lat, lng]);
+            }
+            adminMap.invalidateSize();
+        } else {
+            document.getElementById('modalMap').style.display = 'none';
+        }
+    }, 300);
+}
+
+function closeModal() {
+    document.getElementById('detailModal').classList.add('hidden');
+}
+
+function applySort() {
+    const sortVal = document.getElementById('sortDropdown').value;
+    const container = document.getElementById('report-container');
+    const reports = Array.from(container.getElementsByClassName('report-card'));
+    
+    reports.sort((a, b) => {
+        if (sortVal === 'desc') {
+            return parseInt(b.getAttribute('data-time')) - parseInt(a.getAttribute('data-time'));
+        } else if (sortVal === 'asc') {
+            return parseInt(a.getAttribute('data-time')) - parseInt(b.getAttribute('data-time'));
+        } else if (sortVal === 'status') {
+            const statusOrder = {'MENUNGGU': 1, 'DIPROSES': 2, 'SELESAI': 3};
+            return statusOrder[a.getAttribute('data-status')] - statusOrder[b.getAttribute('data-status')];
+        }
+    });
+    
+    reports.forEach(report => container.appendChild(report));
+}
+
+function filterReports() {
+    const searchVal = document.getElementById('searchInput').value.toLowerCase();
+    const categoryVal = document.getElementById('categoryDropdown').value.toLowerCase();
+    const reports = document.getElementsByClassName('report-card');
+    
+    for (let i = 0; i < reports.length; i++) {
+        const title = reports[i].querySelector('h3').innerText.toLowerCase();
+        const desc = reports[i].querySelector('p').innerText.toLowerCase();
+        const category = reports[i].getAttribute('data-category').toLowerCase();
+        
+        const matchSearch = title.includes(searchVal) || desc.includes(searchVal);
+        const matchCategory = categoryVal === 'semua kategori' || category === categoryVal;
+        
+        if (matchSearch && matchCategory) {
+            reports[i].classList.remove('hidden');
+        } else {
+            reports[i].classList.add('hidden');
+        }
+    }
+}
+
+document.getElementById('searchInput').addEventListener('input', filterReports);
+
+function handleStatusUpdate(reportId, newStatus) {
+    fetch('/api/report/update_status', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ id: reportId, status: newStatus })
+    })
+    .then(res => res.json())
+    .then(data => {
+        if (data.success) {
+            location.reload();
+        }
+    });
+}
+
+function acceptReport() {
+    if(!currentReportId) return;
+    handleStatusUpdate(currentReportId, 'DIPROSES');
+}
+
+function completeReport() {
+    if(!currentReportId) return;
+    handleStatusUpdate(currentReportId, 'SELESAI');
+}
+
+function toggleRejectForm() {
+    document.getElementById('rejectContainer').classList.remove('hidden');
+}
+
+function rejectReport() {
+    if(!currentReportId) return;
+    const reason = document.getElementById('rejectReason').value.trim();
+    if (!reason) {
+        alert("Alasan penolakan wajib diisi!");
+        return;
+    }
+    
+    fetch('/api/report/reject', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ id: currentReportId, reason: reason })
+    })
+    .then(res => res.json())
+    .then(data => {
+        if (data.success) {
+            location.reload();
+        }
+    });
+}
+
+// Chat functions
+function loadComments() {
+    if (!currentReportId) return;
+    const container = document.getElementById('chat-container');
+    container.innerHTML = '<div style="text-align:center; color:#999; font-size:12px;">Memuat pesan...</div>';
+    
+    fetch('/api/comments/get?report_id=' + currentReportId)
+    .then(res => res.json())
+    .then(data => {
+        if(data.success) {
+            container.innerHTML = '';
+            if (data.comments.length === 0) {
+                container.innerHTML = '<div style="text-align:center; color:#999; font-size:12px;">Belum ada diskusi.</div>';
+            } else {
+                data.comments.forEach(c => {
+                    // Cek jika sender adalah current user (untuk gaya styling buble)
+                    const isMe = c.user_id === '{{ session.user.id }}';
+                    const bubbleClass = isMe ? 'warga' : 'pengurus';
+                    container.innerHTML += `
+                        <div class="chat-bubble ${bubbleClass}">
+                            <div class="chat-meta">${c.user_name} (${c.user_role}) - ${c.timestamp}</div>
+                            <div>${c.message}</div>
+                        </div>
+                    `;
+                });
+                container.scrollTop = container.scrollHeight;
+            }
+        }
+    });
+}
+
+function sendComment() {
+    const input = document.getElementById('chat-input');
+    const msg = input.value.trim();
+    if (!msg || !currentReportId) return;
+    
+    input.value = '';
+    input.disabled = true;
+    
+    fetch('/api/comments/add', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ report_id: currentReportId, message: msg })
+    })
+    .then(res => res.json())
+    .then(data => {
+        input.disabled = false;
+        if(data.success) {
+            loadComments();
+        }
+    }).catch(err => {
+        input.disabled = false;
+        console.error(err);
+    });
+}
+
+// Pengumuman Digital
+function submitAnnouncement() {
+    const title = document.getElementById('ann-title').value.trim();
+    const content = document.getElementById('ann-content').value.trim();
+    if (!title || !content) {
+        alert("Judul dan isi pengumuman wajib diisi.");
+        return;
+    }
+    
+    const btn = document.querySelector('button[onclick="submitAnnouncement()"]');
+    btn.innerHTML = "Memproses...";
+    btn.disabled = true;
+    
+    fetch('/api/announcements/add', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ title: title, content: content })
+    })
+    .then(res => res.json())
+    .then(data => {
+        if (data.success) {
+            location.reload();
+        } else {
+            alert("Gagal menambahkan pengumuman.");
+            btn.innerHTML = "Kirim Pengumuman";
+            btn.disabled = false;
+        }
+    }).catch(err => {
+        alert("Kesalahan koneksi.");
+        btn.innerHTML = "Kirim Pengumuman";
+        btn.disabled = false;
+    });
+}
+</script>
+{% endblock %}

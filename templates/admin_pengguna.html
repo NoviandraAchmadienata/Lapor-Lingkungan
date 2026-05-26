@@ -1,0 +1,150 @@
+{% extends 'base_admin.html' %}
+
+{% block header_titles %}
+<h1 class="title">Manajemen Pengguna</h1>
+<p class="subtitle" style="margin-bottom: 0;">Kelola akses akun admin, pengurus, dan warga terdaftar.</p>
+{% endblock %}
+
+{% block content %}
+<div class="flex-between" style="margin-bottom: 20px;">
+    <input type="text" id="searchInput" placeholder="Cari warga atau pengurus..." class="input-field" style="width: 70%; margin-bottom: 0;">
+    <button onclick="toggleUserModal(true)" class="submit-btn" style="width: 25%;">Tambah Pengguna</button>
+</div>
+
+<div class="report-list">
+    {% for user in users %}
+    <div class="report-item user-card">
+        <div class="flex-row">
+            <img src="{{ user.avatar or 'https://api.dicebear.com/7.x/avataaars/svg?seed=' + user.email }}" alt="Avatar" width="40" height="40" style="border: 1px solid #d1d5db;">
+            <div>
+                <h3 style="margin: 0; font-size: 14px; font-weight: bold;">{{ user.name }}</h3>
+                <p style="margin: 0; font-size: 12px; color: #666;">{{ user.email }} • {{ user.rt_rw }}</p>
+            </div>
+        </div>
+        
+        <div class="flex-row">
+            {% if user.role == 'ADMIN' %}
+                <span class="badge" style="background: #e2e8f0; color: #1e293b;">ADMIN</span>
+            {% elif user.role == 'PENGURUS' %}
+                <span class="badge badge-info">PENGURUS</span>
+            {% else %}
+                <span class="badge">WARGA</span>
+            {% endif %}
+            
+            {% if session['user']['id'] != user.id %}
+            <button onclick="deleteUser('{{ user.id }}')" class="btn-danger" title="Hapus">X</button>
+            {% endif %}
+        </div>
+    </div>
+    {% endfor %}
+</div>
+
+<div id="userModal" class="modal-overlay hidden">
+    <div class="modal-content">
+        <div class="flex-between" style="margin-bottom: 20px;">
+            <h2 class="title" style="margin:0;">Tambah Pengguna</h2>
+            <button onclick="toggleUserModal(false)" class="btn-danger">X</button>
+        </div>
+        
+        <label style="font-size: 10px; font-weight: bold;">NAMA LENGKAP</label>
+        <input type="text" id="u-name" class="input-field" placeholder="Nama lengkap">
+        
+        <label style="font-size: 10px; font-weight: bold;">EMAIL</label>
+        <input type="email" id="u-email" class="input-field" placeholder="Email untuk login">
+        
+        <label style="font-size: 10px; font-weight: bold;">PASSWORD</label>
+        <input type="text" id="u-password" class="input-field" placeholder="Password default">
+        
+        <div class="flex-row">
+            <div style="flex:1;">
+                <label style="font-size: 10px; font-weight: bold;">ROLE</label>
+                <select id="u-role" class="input-field">
+                    <option value="WARGA">WARGA</option>
+                    <option value="PENGURUS">PENGURUS</option>
+                    <option value="ADMIN">ADMIN</option>
+                </select>
+            </div>
+            <div style="flex:1;">
+                <label style="font-size: 10px; font-weight: bold;">RT/RW LINGKUNGAN</label>
+                <input type="text" id="u-rtrw" class="input-field" placeholder="Contoh: RT 01 / RW 02">
+            </div>
+        </div>
+        
+        <button onclick="submitUser()" class="submit-btn" style="margin-top: 20px;">Simpan Pengguna</button>
+    </div>
+</div>
+
+<script>
+function toggleUserModal(show) {
+    const modal = document.getElementById('userModal');
+    if (show) {
+        modal.classList.remove('hidden');
+    } else {
+        modal.classList.add('hidden');
+    }
+}
+
+function submitUser() {
+    const data = {
+        name: document.getElementById('u-name').value,
+        email: document.getElementById('u-email').value,
+        password: document.getElementById('u-password').value,
+        role: document.getElementById('u-role').value,
+        rt_rw: document.getElementById('u-rtrw').value
+    };
+    
+    if(!data.name || !data.email || !data.password) {
+        alert("Nama, Email, dan Password wajib diisi.");
+        return;
+    }
+    
+    fetch('/api/users/add', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(data)
+    })
+    .then(res => res.json())
+    .then(data => {
+        if(data.success) {
+            location.reload();
+        } else {
+            alert("Gagal: " + data.message);
+        }
+    });
+}
+
+function deleteUser(id) {
+    if(confirm("Yakin ingin menghapus pengguna ini?")) {
+        fetch('/api/users/delete', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ id: id })
+        })
+        .then(res => res.json())
+        .then(data => {
+            if(data.success) {
+                location.reload();
+            } else {
+                alert("Gagal: " + data.message);
+            }
+        });
+    }
+}
+
+document.getElementById('searchInput').addEventListener('input', function(e) {
+    const searchVal = e.target.value.toLowerCase();
+    const users = document.getElementsByClassName('user-card');
+    
+    for (let i = 0; i < users.length; i++) {
+        const name = users[i].querySelector('h3').innerText.toLowerCase();
+        const email = users[i].querySelector('p').innerText.toLowerCase();
+        
+        if (name.includes(searchVal) || email.includes(searchVal)) {
+            users[i].classList.remove('hidden');
+        } else {
+            users[i].classList.add('hidden');
+        }
+    }
+});
+</script>
+{% endblock %}

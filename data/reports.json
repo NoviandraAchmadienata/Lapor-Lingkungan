@@ -1,0 +1,45 @@
+[
+    {
+        "id": "rep1",
+        "title": "Jalan Berlubang",
+        "description": "Kalan berlubang didepan ruko ktt sehingga menyebabkan keluhan warga",
+        "status": "SELESAI",
+        "category": "INFRASTRUKTUR",
+        "rt_rw": "RT 05 / RW 03",
+        "user_id": "user3",
+        "timestamp": "11 Mei",
+        "tanggal": "2024-05-11",
+        "alamat": "Jl. KTT",
+        "latitude": "",
+        "longitude": ""
+    },
+    {
+        "id": "rep2",
+        "title": "Kurangnya Pemeliharaan Fasilitas",
+        "description": "Saat mau menggunakan fasilitas wc umum krannya tidak berfungsi",
+        "status": "SELESAI",
+        "category": "KEBERSIHAN",
+        "rt_rw": "RT 05 / RW 03",
+        "user_id": "user3",
+        "timestamp": "5 Mei",
+        "tanggal": "2024-05-05",
+        "alamat": "Fasum WC Umum",
+        "latitude": "",
+        "longitude": ""
+    },
+    {
+        "id": "rep_1778576067_f460",
+        "user_id": "user3",
+        "title": "asdasdasd",
+        "description": "sadasdad",
+        "category": "INFRASTRUKTUR",
+        "status": "MENUNGGU",
+        "rt_rw": "RT 05 / RW 03",
+        "image": null,
+        "tanggal": "2026-05-12",
+        "alamat": "Gedung SAW PENS, Jalan Raya ITS, Keputih, Sukolilo, Surabaya, Jawa Timur, Jawa, 60112, Indonesia",
+        "latitude": "-7.277225036153226",
+        "longitude": "112.79327754629195",
+        "timestamp": "12 May 2026, 15:54"
+    }
+]

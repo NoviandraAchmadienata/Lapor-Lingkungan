@@ -1,0 +1,431 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Lapor. Warga - Dashboard</title>
+    <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
+    <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+    <link rel="stylesheet" href="{{ url_for('static', filename='css/global.css') }}">
+</head>
+<body class="universal-layout">
+    <div class="universal-header-bar">
+        <div class="flex-row" style="flex:1;">
+            <strong>INFO:</strong>
+            <marquee style="font-size: 12px; font-weight: bold; font-style: italic; max-width: 600px;">{{ info.running_text }}</marquee>
+        </div>
+        <div class="flex-row">
+            <a href="{{ url_for('profile') }}" title="Profil" style="display: flex; align-items: center; margin-right: 10px;">
+                <img src="{{ session['user'].avatar or 'https://api.dicebear.com/7.x/avataaars/svg?seed=User' }}" alt="Avatar" width="30" height="30" style="border: 1px solid #d1d5db; border-radius: 50%; cursor: pointer;">
+            </a>
+            <a href="{{ url_for('logout') }}" class="btn-danger" style="text-decoration:none; padding: 5px 10px;">Logout</a>
+        </div>
+    </div>
+
+    <div class="universal-card">
+        <h1 class="title">Halo, {{ user.name }}</h1>
+        <p class="subtitle">Mari bersama menjaga keasrian lingkungan kita.</p>
+
+        <div class="stat-grid">
+            <div class="stat-box">
+                <div style="font-size: 10px; font-weight: bold; color: #666;">TOTAL ADUAN</div>
+                <div style="font-size: 24px; font-weight: bold;">{{ stats.total }}</div>
+            </div>
+            <div class="stat-box">
+                <div style="font-size: 10px; font-weight: bold; color: #666;">MENUNGGU</div>
+                <div style="font-size: 24px; font-weight: bold; color: #dc2626;">{{ stats.menunggu }}</div>
+            </div>
+            <div class="stat-box">
+                <div style="font-size: 10px; font-weight: bold; color: #666;">DIPROSES</div>
+                <div style="font-size: 24px; font-weight: bold; color: #3b82f6;">{{ stats.proses }}</div>
+            </div>
+            <div class="stat-box">
+                <div style="font-size: 10px; font-weight: bold; color: #666;">TUNTAS</div>
+                <div style="font-size: 24px; font-weight: bold; color: #10b981;">{{ stats.tuntas }}</div>
+            </div>
+        </div>
+
+        <div class="flex-between" style="margin-bottom: 15px;">
+            <h2 class="title" style="margin: 0;">Riwayat Laporan</h2>
+            <button onclick="toggleModal(true)" class="btn-secondary">+ Buat Aduan Baru</button>
+        </div>
+        
+        <!-- Papan Pengumuman Digital -->
+        {% if announcements %}
+        <div style="margin-bottom: 20px;" id="announcement-container">
+            <h3 style="font-size: 14px; margin-bottom: 10px; border-bottom: 2px solid #fde68a; display: inline-block;">PENGUMUMAN RT/RW</h3>
+            {% for ann in announcements %}
+            <div class="announcement-box" id="ann-{{ ann.id }}" style="position: relative;">
+                <button onclick="hideAnnouncement('{{ ann.id }}')" style="position: absolute; right: 10px; top: 10px; background: none; border: none; font-size: 12px; color: #999; cursor: pointer; font-weight: bold;" title="Tutup Pengumuman">X</button>
+                <div style="font-weight: bold; font-size: 14px; padding-right: 20px;">{{ ann.title }}</div>
+                <div style="font-size: 12px; color: #666; margin-bottom: 5px;">Oleh {{ ann.author_name }} - {{ ann.timestamp }}</div>
+                <div style="font-size: 13px;">{{ ann.content }}</div>
+            </div>
+            {% endfor %}
+        </div>
+        
+        <script>
+            // Hide announcements that user has previously dismissed
+            document.addEventListener('DOMContentLoaded', () => {
+                const hiddenAnns = JSON.parse(localStorage.getItem('hidden_announcements') || '[]');
+                hiddenAnns.forEach(id => {
+                    const el = document.getElementById('ann-' + id);
+                    if (el) el.style.display = 'none';
+                });
+            });
+
+            function hideAnnouncement(id) {
+                const el = document.getElementById('ann-' + id);
+                if (el) {
+                    el.style.display = 'none';
+                    let hiddenAnns = JSON.parse(localStorage.getItem('hidden_announcements') || '[]');
+                    if (!hiddenAnns.includes(id)) {
+                        hiddenAnns.push(id);
+                        localStorage.setItem('hidden_announcements', JSON.stringify(hiddenAnns));
+                    }
+                }
+            }
+        </script>
+        {% endif %}
+
+        <div class="report-list" id="history-list">
+            {% for report in reports %}
+            <div class="report-item" style="cursor: pointer;" 
+                 data-id="{{ report.id }}"
+                 data-title="{{ report.title }}"
+                 data-description="{{ report.description }}"
+                 data-status="{{ report.status }}"
+                 data-tanggal="{{ report.tanggal }}"
+                 data-reject-reason="{{ report.reject_reason or '' }}"
+                 onclick="openDetailModalFromBtn(this)">
+                <div style="max-width: 70%;">
+                    <div class="flex-row" style="margin-bottom: 5px;">
+                        <span class="badge">{{ report.category }}</span>
+                        <span style="font-size: 11px; color: #666;">{{ report.timestamp }}</span>
+                    </div>
+                    <div style="font-weight: bold; font-size: 16px; margin-bottom: 5px;">{{ report.title }}</div>
+                    <div style="font-size: 12px; color: #666; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;">{{ report.description }}</div>
+                </div>
+                
+                {% if report.status == 'SELESAI' %}
+                <span class="badge badge-success">SELESAI</span>
+                {% elif report.status == 'DIPROSES' %}
+                <span class="badge badge-info">DIPROSES</span>
+                {% elif report.status == 'DITOLAK' %}
+                <span class="badge badge-danger" style="background:#fef2f2; color:#dc2626; border-color:#fca5a5;">DITOLAK</span>
+                {% else %}
+                <span class="badge badge-warning">MENUNGGU</span>
+                {% endif %}
+            </div>
+            {% endfor %}
+            
+            {% if not reports %}
+            <div style="text-align: center; padding: 40px; color: #666; border: 1px solid #d1d5db;">
+                <p>Belum ada laporan terkirim.</p>
+                <p style="font-size: 12px;">Gunakan tombol + untuk membuat aduan baru.</p>
+            </div>
+            {% endif %}
+        </div>
+    </div>
+
+    <!-- Modal Form -->
+    <div id="modal" class="modal-overlay hidden">
+        <div class="modal-content">
+            <div class="flex-between" style="margin-bottom: 20px;">
+                <h2 class="title" style="margin:0;">Kirim Aduan Baru</h2>
+                <button onclick="toggleModal(false)" class="btn-danger">X</button>
+            </div>
+            
+            <label style="font-size: 10px; font-weight: bold;">RANGKUMAN LAPORAN</label>
+            <input type="text" id="report-title" placeholder="Contoh: Perbaikan Saluran Air" class="input-field">
+            
+            <label style="font-size: 10px; font-weight: bold;">KATEGORI</label>
+            <select id="report-category" class="input-field">
+                <option value="KEAMANAN">Keamanan</option>
+                <option value="INFRASTRUKTUR">Infrastruktur</option>
+                <option value="LINGKUNGAN">Lingkungan</option>
+                <option value="UMUM">Umum</option>
+            </select>
+            
+            <label style="font-size: 10px; font-weight: bold;">DETAIL KRONOLOGI</label>
+            <textarea id="report-desc" placeholder="Ceritakan apa yang terjadi..." class="input-field"></textarea>
+            
+            <label style="font-size: 10px; font-weight: bold;">LOKASI (GESER PIN PETA)</label>
+            <div id="map" style="width: 100%; height: 200px; border: 1px solid #d1d5db; margin-bottom: 15px; z-index: 1;"></div>
+            
+            <label style="font-size: 10px; font-weight: bold;">ALAMAT LENGKAP</label>
+            <textarea id="report-address" placeholder="Jalan, RT/RW, Patokan..." class="input-field" style="min-height: 60px;"></textarea>
+            
+            <input type="hidden" id="report-lat">
+            <input type="hidden" id="report-lng">
+            
+            <div class="flex-between" style="margin-top: 10px;">
+                <input type="file" id="report-photo" accept="image/*" class="input-field" style="width: 60%; margin-bottom:0;" onchange="updatePhotoLabel(this)">
+                <button onclick="submitReport()" class="submit-btn" style="width: 35%;">Kirim</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- Modal Detail & Timeline -->
+    <div id="detailModal" class="modal-overlay hidden">
+        <div class="modal-content">
+            <div class="flex-between" style="margin-bottom: 20px;">
+                <h2 class="title" style="margin:0;">Detail Laporan</h2>
+                <button onclick="closeDetailModal()" class="btn-danger">X</button>
+            </div>
+            
+            <h3 id="det-title" style="margin: 0 0 5px 0;"></h3>
+            <p id="det-desc" style="font-size: 13px; color: #666; margin: 0 0 20px 0;"></p>
+            
+            <label style="font-size: 10px; font-weight: bold;">TIMELINE STATUS</label>
+            <div class="timeline" id="det-timeline">
+                <!-- Timeline items injected here -->
+            </div>
+            
+            <label style="font-size: 10px; font-weight: bold; margin-top: 20px; display: block;">DISKUSI / CHAT TIKET</label>
+            <div class="chat-container" id="chat-container">
+                <!-- Chats injected here -->
+            </div>
+            <div class="flex-row">
+                <input type="text" id="chat-input" placeholder="Ketik pesan..." class="input-field" style="margin-bottom:0;">
+                <button onclick="sendComment()" class="submit-btn" style="width: 80px;" id="btn-send-chat">Kirim</button>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        let map, marker;
+        
+        function initMap() {
+            if (map) return;
+            map = L.map('map').setView([-7.250445, 112.768845], 13);
+            L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png').addTo(map);
+            
+            marker = L.marker([-7.250445, 112.768845], {draggable: true}).addTo(map);
+            
+            marker.on('dragend', function(e) {
+                var pos = marker.getLatLng();
+                document.getElementById('report-lat').value = pos.lat;
+                document.getElementById('report-lng').value = pos.lng;
+                fetchAddress(pos.lat, pos.lng);
+            });
+
+            if (navigator.geolocation) {
+                navigator.geolocation.getCurrentPosition(function(position) {
+                    var lat = position.coords.latitude;
+                    var lng = position.coords.longitude;
+                    map.setView([lat, lng], 15);
+                    marker.setLatLng([lat, lng]);
+                    document.getElementById('report-lat').value = lat;
+                    document.getElementById('report-lng').value = lng;
+                    fetchAddress(lat, lng);
+                });
+            }
+        }
+
+        function fetchAddress(lat, lng) {
+            fetch(`https://nominatim.openstreetmap.org/reverse?format=json&lat=${lat}&lon=${lng}`)
+                .then(res => res.json())
+                .then(data => {
+                    if (data && data.display_name) {
+                        document.getElementById('report-address').value = data.display_name;
+                    }
+                }).catch(err => console.log(err));
+        }
+
+        function toggleModal(show) {
+            const modal = document.getElementById('modal');
+            if (show) {
+                modal.classList.remove('hidden');
+                document.body.style.overflow = 'hidden';
+                setTimeout(() => {
+                    initMap();
+                    map.invalidateSize();
+                }, 300);
+            } else {
+                modal.classList.add('hidden');
+                document.body.style.overflow = 'auto';
+            }
+        }
+
+        function submitReport() {
+            const title = document.getElementById('report-title').value;
+            const desc = document.getElementById('report-desc').value;
+            const category = document.getElementById('report-category').value;
+            const address = document.getElementById('report-address').value;
+            const lat = document.getElementById('report-lat').value;
+            const lng = document.getElementById('report-lng').value;
+            const photoInput = document.getElementById('report-photo');
+
+            if (!title || !desc || !category) {
+                alert("Mohon lengkapi judul, kategori, dan kronologi.");
+                return;
+            }
+
+            const btn = document.querySelector('button[onclick="submitReport()"]');
+            const originalText = btn.innerHTML;
+            btn.innerHTML = "Memproses...";
+            btn.disabled = true;
+
+            const formData = new FormData();
+            formData.append('title', title);
+            formData.append('description', desc);
+            formData.append('category', category);
+            formData.append('alamat', address);
+            formData.append('latitude', lat);
+            formData.append('longitude', lng);
+            if (photoInput.files[0]) {
+                formData.append('photo', photoInput.files[0]);
+            }
+
+            fetch('/api/kirim-aduan', {
+                method: 'POST',
+                body: formData
+            })
+            .then(res => res.json())
+            .then(data => {
+                if (data.success) {
+                    location.reload();
+                } else {
+                    alert("Gagal: " + data.message);
+                    btn.innerHTML = originalText;
+                    btn.disabled = false;
+                }
+            })
+            .catch(err => {
+                console.error(err);
+                alert("Terjadi kesalahan koneksi.");
+                btn.innerHTML = originalText;
+                btn.disabled = false;
+            });
+        }
+
+        // --- Detail Modal & Chat Logic ---
+        let currentReportId = null;
+
+        function openDetailModalFromBtn(btn) {
+            const id = btn.getAttribute('data-id');
+            const title = btn.getAttribute('data-title');
+            const desc = btn.getAttribute('data-description');
+            const status = btn.getAttribute('data-status');
+            const tanggal = btn.getAttribute('data-tanggal');
+            const rejectReason = btn.getAttribute('data-reject-reason');
+            
+            currentReportId = id;
+            document.getElementById('det-title').innerText = title;
+            document.getElementById('det-desc').innerText = desc;
+            
+            // Build Timeline
+            const timeline = document.getElementById('det-timeline');
+            timeline.innerHTML = '';
+            
+            let tHtml = `
+                <div class="timeline-item active">
+                    <div style="font-weight:bold; font-size:13px;">Laporan Terkirim</div>
+                    <div style="font-size:11px; color:#666;">${tanggal} - Menunggu verifikasi</div>
+                </div>`;
+                
+            if (status === 'DIPROSES' || status === 'SELESAI') {
+                tHtml += `
+                <div class="timeline-item active">
+                    <div style="font-weight:bold; font-size:13px;">Sedang Diproses</div>
+                    <div style="font-size:11px; color:#666;">Laporan sedang ditindaklanjuti</div>
+                </div>`;
+            }
+            
+            if (status === 'SELESAI') {
+                tHtml += `
+                <div class="timeline-item success">
+                    <div style="font-weight:bold; font-size:13px;">Selesai</div>
+                    <div style="font-size:11px; color:#666;">Tindakan telah diselesaikan</div>
+                </div>`;
+            } else if (status === 'DITOLAK') {
+                tHtml += `
+                <div class="timeline-item danger">
+                    <div style="font-weight:bold; font-size:13px;">Ditolak</div>
+                    <div style="font-size:11px; color:#666;">Alasan: ${rejectReason}</div>
+                </div>`;
+            }
+            timeline.innerHTML = tHtml;
+            
+            // Disable chat if completed or rejected
+            const chatInput = document.getElementById('chat-input');
+            const chatBtn = document.getElementById('btn-send-chat');
+            if (status === 'SELESAI' || status === 'DITOLAK') {
+                chatInput.disabled = true;
+                chatBtn.disabled = true;
+                chatInput.placeholder = "Diskusi ditutup karena tiket " + status.toLowerCase();
+            } else {
+                chatInput.disabled = false;
+                chatBtn.disabled = false;
+                chatInput.placeholder = "Ketik pesan...";
+            }
+            
+            loadComments();
+            
+            document.getElementById('detailModal').classList.remove('hidden');
+            document.body.style.overflow = 'hidden';
+        }
+
+        function closeDetailModal() {
+            document.getElementById('detailModal').classList.add('hidden');
+            document.body.style.overflow = 'auto';
+            currentReportId = null;
+        }
+
+        function loadComments() {
+            if (!currentReportId) return;
+            const container = document.getElementById('chat-container');
+            container.innerHTML = '<div style="text-align:center; color:#999; font-size:12px;">Memuat pesan...</div>';
+            
+            fetch('/api/comments/get?report_id=' + currentReportId)
+            .then(res => res.json())
+            .then(data => {
+                if(data.success) {
+                    container.innerHTML = '';
+                    if (data.comments.length === 0) {
+                        container.innerHTML = '<div style="text-align:center; color:#999; font-size:12px;">Belum ada diskusi.</div>';
+                    } else {
+                        data.comments.forEach(c => {
+                            const isMe = c.user_id === '{{ user.id }}';
+                            const bubbleClass = isMe ? 'warga' : 'pengurus';
+                            container.innerHTML += `
+                                <div class="chat-bubble ${bubbleClass}">
+                                    <div class="chat-meta">${c.user_name} (${c.user_role}) - ${c.timestamp}</div>
+                                    <div>${c.message}</div>
+                                </div>
+                            `;
+                        });
+                        container.scrollTop = container.scrollHeight;
+                    }
+                }
+            });
+        }
+
+        function sendComment() {
+            const input = document.getElementById('chat-input');
+            const msg = input.value.trim();
+            if (!msg || !currentReportId) return;
+            
+            input.value = '';
+            input.disabled = true;
+            
+            fetch('/api/comments/add', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({ report_id: currentReportId, message: msg })
+            })
+            .then(res => res.json())
+            .then(data => {
+                input.disabled = false;
+                if(data.success) {
+                    loadComments();
+                }
+            }).catch(err => {
+                input.disabled = false;
+                console.error(err);
+            });
+        }
+    </script>
+</body>
+</html>

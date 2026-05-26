@@ -1,0 +1,49 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Login - LaporLingkungan</title>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="{{ url_for('static', filename='css/global.css') }}">
+</head>
+<body class="universal-layout" style="justify-content: center;">
+    <div class="universal-card" style="max-width: 420px; padding: 40px;">
+        <h2 class="title" style="margin-bottom: 5px;">Sign in to Lapor</h2>
+        <p class="subtitle" style="margin-bottom: 25px;">Portal Pengaduan Masyarakat!</p>
+
+        {% with messages = get_flashed_messages(with_categories=true) %}
+        {% if messages %}
+        {% for category, message in messages %}
+        <div style="margin-bottom: 20px; padding: 15px; border: 1px solid {% if category == 'error' %}#d1d5db{% else %}#a7f3d0{% endif %}; background-color: {% if category == 'error' %}#f9f9f9{% else %}#ecfdf5{% endif %}; color: {% if category == 'error' %}#333{% else %}#10b981{% endif %}; font-size: 14px; font-weight: bold;">
+            {{ message }}
+        </div>
+        {% endfor %}
+        {% endif %}
+        {% endwith %}
+
+        <form action="{{ url_for('login') }}" method="POST">
+            <label for="email" style="display: block; font-size: 10px; font-weight: bold; margin-bottom: 5px; color: #666; text-transform: uppercase;">Email</label>
+            <input type="email" name="email" id="email" required class="input-field" placeholder="Enter email" style="margin-bottom: 20px;">
+
+            <label for="password" style="display: block; font-size: 10px; font-weight: bold; margin-bottom: 5px; color: #666; text-transform: uppercase;">Password</label>
+            <input type="password" name="password" id="password" required class="input-field" placeholder="Enter password" style="margin-bottom: 20px;">
+
+            <button type="submit" class="submit-btn" style="margin-bottom: 20px;">
+                Sign in
+            </button>
+
+            <div style="border-top: 1px solid #d1d5db; padding-top: 20px; text-align: center;">
+                <p style="font-size: 14px; color: #666; margin: 0 0 10px 0;">Belum punya akun? <a href="{{ url_for('register') }}" style="color: #3b82f6; font-weight: bold; text-decoration: none;">Daftar Warga</a></p>
+                <p style="font-size: 14px; color: #666; margin: 0;">Atau ingin lihat-lihat? <a href="{{ url_for('guest_login') }}" style="color: #f59e0b; font-weight: bold; text-decoration: none;">Masuk sebagai Tamu</a></p>
+            </div>
+        </form>
+
+        <div style="margin-top: 30px; text-align: center;">
+            <span class="badge" style="margin-right: 5px;">Aman</span>
+            <span class="badge" style="margin-right: 5px;">Cepat</span>
+            <span class="badge">Tepat</span>
+        </div>
+    </div>
+</body>
+</html>

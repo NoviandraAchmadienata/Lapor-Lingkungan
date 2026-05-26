@@ -1,0 +1,71 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Profil - LaporLingkungan</title>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="{{ url_for('static', filename='css/global.css') }}">
+</head>
+<body class="universal-layout" style="justify-content: center; padding-top: 50px;">
+    <div class="universal-card" style="max-width: 500px; padding: 40px; margin: 0 auto;">
+        <div class="flex-between" style="margin-bottom: 20px;">
+            <h2 class="title" style="margin: 0;">Pengaturan Profil</h2>
+            <button onclick="history.back()" class="btn-secondary" style="margin-bottom: 0;">Kembali</button>
+        </div>
+        
+        <div style="text-align: center; margin-bottom: 30px;">
+            <img src="{{ user.avatar or 'https://api.dicebear.com/7.x/avataaars/svg?seed=' + user.email }}" alt="Avatar" width="80" height="80" style="border: 2px solid #e2e8f0; border-radius: 50%; background: #f8fafc; margin-bottom: 10px;">
+            <div style="font-weight: bold; font-size: 18px;">{{ user.name }}</div>
+            <div style="font-size: 13px; color: #666;">{{ user.email }} • <span class="badge">{{ user.role }}</span></div>
+        </div>
+
+        <label style="font-size: 10px; font-weight: bold; margin-bottom: 5px; display: block;">NAMA LENGKAP</label>
+        <input type="text" id="p-name" class="input-field" value="{{ user.name }}" placeholder="Ubah nama lengkap">
+
+        <label style="font-size: 10px; font-weight: bold; margin-bottom: 5px; display: block;">RT/RW (OPSIONAL)</label>
+        <input type="text" id="p-rtrw" class="input-field" value="{{ user.rt_rw }}" placeholder="Misal: RT 01 / RW 02">
+
+        <label style="font-size: 10px; font-weight: bold; margin-bottom: 5px; display: block;">UBAH PASSWORD</label>
+        <input type="password" id="p-password" class="input-field" placeholder="Kosongkan jika tidak ingin diubah">
+
+        <button onclick="saveProfile()" class="submit-btn" style="margin-top: 15px;">Simpan Perubahan</button>
+    </div>
+
+    <script>
+        function saveProfile() {
+            const data = {
+                name: document.getElementById('p-name').value,
+                rt_rw: document.getElementById('p-rtrw').value,
+                password: document.getElementById('p-password').value
+            };
+
+            const btn = document.querySelector('button[onclick="saveProfile()"]');
+            btn.innerHTML = "Menyimpan...";
+            btn.disabled = true;
+
+            fetch('/api/profile/update', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify(data)
+            })
+            .then(res => res.json())
+            .then(resData => {
+                if(resData.success) {
+                    alert("Profil berhasil diperbarui!");
+                    location.reload();
+                } else {
+                    alert("Gagal memperbarui profil.");
+                    btn.innerHTML = "Simpan Perubahan";
+                    btn.disabled = false;
+                }
+            })
+            .catch(err => {
+                alert("Kesalahan koneksi.");
+                btn.innerHTML = "Simpan Perubahan";
+                btn.disabled = false;
+            });
+        }
+    </script>
+</body>
+</html>

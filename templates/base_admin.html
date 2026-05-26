@@ -1,0 +1,69 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Lapor. Admin - Dashboard</title>
+    <link rel="stylesheet" href="{{ url_for('static', filename='css/global.css') }}">
+</head>
+<body class="universal-layout">
+    <!-- Info Banner -->
+    <div class="universal-header-bar">
+        <div class="flex-row" style="flex:1;">
+            <strong>INFO:</strong>
+            <marquee id="news-ticker" style="font-size: 12px; font-weight: bold; font-style: italic; max-width: 600px;">{{ info.running_text }}</marquee>
+            {% if session['user'].role in ['ADMIN', 'PENGURUS'] %}
+            <button onclick="updateNews()" class="btn-secondary" style="padding: 2px 5px;">Edit</button>
+            {% endif %}
+        </div>
+        <div class="flex-row">
+            <span style="font-size: 12px; font-weight: bold;">{{ session['user'].name }} ({{ session['user'].role }})</span>
+            <a href="{{ url_for('profile') }}" title="Profil" style="display: flex; align-items: center; margin-left: 10px; margin-right: 10px;">
+                <img src="{{ session['user'].avatar or 'https://api.dicebear.com/7.x/avataaars/svg?seed=Admin' }}" alt="Avatar" width="30" height="30" style="border: 1px solid #d1d5db; border-radius: 50%; cursor: pointer;">
+            </a>
+            <a href="{{ url_for('logout') }}" class="btn-danger" style="text-decoration:none; padding: 5px 10px;">Logout</a>
+        </div>
+    </div>
+
+    <!-- Main Container -->
+    <div class="universal-card">
+        <div class="flex-between" style="margin-bottom: 20px;">
+            <div>
+                {% block header_titles %}
+                <h1 class="title">Sistem Utama</h1>
+                <p class="subtitle" style="margin-bottom: 0;">Pengelolaan tingkat tinggi akses dan infrastruktur platform.</p>
+                {% endblock %}
+            </div>
+            
+            {% if session.get('user') and session['user']['role'] == 'ADMIN' %}
+            <div class="flex-row">
+                <a href="{{ url_for('admin_pengguna') }}" class="btn-secondary" {% if active_tab != 'pengguna' %}style="background: #fff; color: #333; border: 1px solid #d1d5db;"{% endif %}>PENGGUNA</a>
+                <a href="{{ url_for('admin_aduan') }}" class="btn-secondary" {% if active_tab != 'aduan' %}style="background: #fff; color: #333; border: 1px solid #d1d5db;"{% endif %}>ADUAN</a>
+            </div>
+            {% endif %}
+        </div>
+
+        {% block content %}{% endblock %}
+    </div>
+
+    <script>
+        function updateNews() {
+            let currentNews = document.getElementById('news-ticker').innerText;
+            let newNews = prompt("Masukkan berita / info terkini untuk disiarkan:", currentNews);
+            if (newNews !== null && newNews.trim() !== "") {
+                fetch('/api/system/update_news', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ text: newNews })
+                })
+                .then(res => res.json())
+                .then(data => {
+                    if (data.success) {
+                        document.getElementById('news-ticker').innerText = newNews;
+                    }
+                });
+            }
+        }
+    </script>
+</body>
+</html>
